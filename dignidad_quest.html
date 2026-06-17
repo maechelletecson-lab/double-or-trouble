@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dignidad Quest: Double or Trouble!</title>
+    <style>
+        body {
+            font-family: 'Comic Sans MS', sans-serif;
+            background-color: #f7f9fc;
+            text-align: center;
+            margin: 0;
+            padding: 20px;
+        }
+        h1 { color: #d9534f; font-size: 2.8rem; margin-bottom: 5px; }
+        h2 { color: #f0ad4e; margin-top: 0; font-size: 1.5rem; }
+        
+        /* Layout Layouts */
+        .game-container {
+            display: flex;
+            justify-content: space-around;
+            max-width: 1200px;
+            margin: 0 auto;
+            gap: 20px;
+        }
+        .panel {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 6px 12px rgba(0,0,0,0.1);
+            flex: 1;
+        }
+        
+        /* Scoreboard */
+        .scoreboard {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin-bottom: 20px;
+        }
+        .team-box {
+            background: #f8f9fa;
+            border: 4px solid #ccc;
+            border-radius: 12px;
+            padding: 10px 30px;
+            min-width: 140px;
+            cursor: pointer;
+        }
+        .team-box.active {
+            border-color: #5cb85c;
+            background-color: #e2f0d9;
+            transform: scale(1.05);
+        }
+        .team-name { font-size: 1.5rem; font-weight: bold; }
+        .team-score { font-size: 2.5rem; color: #337ab7; font-weight: bold; }
+
+        /* Status & Choices */
+        #status-bar {
+            background: #337ab7;
+            color: white;
+            padding: 12px;
+            font-size: 1.4rem;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+        .choice-buttons {
+            margin: 15px 0;
+            display: none;
+            gap: 20px;
+            justify-content: center;
+        }
+        .btn {
+            font-family: 'Comic Sans MS', sans-serif;
+            font-size: 1.3rem;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            color: white;
+            font-weight: bold;
+        }
+        .btn-success { background-color: #5cb85c; }
+        .btn-warning { background-color: #f0ad4e; }
+        .btn-primary { background-color: #337ab7; }
+
+        /* Grids */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 12px;
+            margin-top: 15px;
+        }
+        
+        /* Cards & Boxes */
+        .q-card {
+            background: #337ab7;
+            color: white;
+            border-radius: 10px;
+            padding: 25px 10px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .q-card.disabled {
+            background: #d6d8db !important;
+            color: #6c757d !important;
+            cursor: not-allowed;
+            transform: none !important;
+            box-shadow: none;
+        }
+        .gift-box {
+            background: #d9534f;
+            color: white;
+            border-radius: 10px;
+            padding: 25px 10px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            cursor: not-allowed;
+            opacity: 0.5;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .gift-box.active {
+            cursor: pointer;
+            opacity: 1;
+        }
+        .q-card:hover:not(.disabled), .gift-box.active:hover {
+            transform: translateY(-4px);
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🎁 DIGNIDAD QUEST 🎁</h1>
+    <h2>DOUBLE OR TROUBLE!</h2>
+
+    <!-- Scoreboard Section -->
+    <div class="scoreboard">
+        <div class="team-box active" id="team0-box" onclick="selectTeam(0)">
+            <div class="team-name">Team 1</div>
+            <div class="team-score" id="team0-score">4</div>
+        </div>
+        <div class="team-box" id="team1-box" onclick="selectTeam(1)">
+            <div class="team-name">Team 2</div>
+            <div class="team-score" id="team1-score">4</div>
+        </div>
+    </div>
+
+    <!-- Dynamic Status Bar -->
+    <div id="status-bar">👉 Team 1: Choose a Question Card to begin!</div>
+
+    <!-- Keep vs Double Choice Prompts -->
+    <div class="choice-buttons" id="choice-area">
+        <button class="btn btn-success" onclick="handleKeep()">🟢 KEEP IT (+1 Pt)</button>
+        <button class="btn btn-warning" onclick="handleDoublePrompt()">🎁 DOUBLE IT (Pick Box)</button>
+    </div>
+    
+    <div class="choice-buttons" id="next-area">
+        <button class="btn btn-primary" onclick="resetTurnRound()">Next Turn ➡️</button>
+    </div>
+
+    <!-- Main Game Board -->
+    <div class="game-container">
+        <!-- Question Section -->
+        <div class="panel">
+            <h3>📋 Question Cards</h3>
+            <p style="font-size:0.9rem; color:#6c757d;">(Can only be chosen ONCE)</p>
+            <div class="grid" id="question-grid"></div>
+        </div>
+
+        <!-- Gift Box Section -->
+        <div class="panel">
+            <h3>🎁 Mystery Gift Boxes</h3>
+            <p style="font-size:0.9rem; color:#6c757d;">(Always active, can be picked multiple times)</p>
+            <div class="grid" id="gift-grid"></div>
+        </div>
+    </div>
+
+    <script>
+        // System Settings
+        let scores =; // Initializing both teams with 4 points as per example
+        let activeTeam = 0;
+        let gameState = "PICK_QUESTION"; // PICK_QUESTION, CHOOSE_PATH, PICK_BOX, NEXT_TURN
+
+        // Preset Exact Rules for the 10 Mystery Boxes
+        const boxEffects = {
+            1: { type: 'add', val: 1, text: "+1 Point" },
+            2: { type: 'add', val: 1, text: "+1 Point" },
+            3: { type: 'add', val: 1, text: "+1 Point" },
+            4: { type: 'sub', val: 1, text: "-1 Point" },
+            5: { type: 'sub', val: 1, text: "-1 Point" },
+            6: { type: 'mult', val: 2, text: "×2 Score" },
+            7: { type: 'mult', val: 2, text: "×2 Score" },
+            8: { type: 'div', val: 2, text: "÷2 Score" },
+            9: { type: 'div', val: 2, text: "÷2 Score" },
+            10: { type: 'none', val: 0, text: "No Effect" }
+        };
+
+        // Initialize Boards
+        function initGame() {
+            // Build 10 Questions
+            const qGrid = document.getElementById('question-grid');
+            for(let i = 1; i <= 10; i++) {
+                let card = document.createElement('div');
+                card.className = 'q-card';
+                card.id = `q-${i}`;
+                card.innerText = `Q${i}`;
+                card.onclick = () => clickQuestion(i);
+                qGrid.appendChild(card);
+            }
+
+            // Build 10 Permanent Boxes
+            const gGrid = document.getElementById('gift-grid');
+            for(let i = 1; i <= 10; i++) {
+                let box = document.createElement('div');
+                box.className = 'gift-box';
+                box.id = `box-${i}`;
+                box.innerText = `🎁 ${i}`;
+                box.onclick = () => clickGiftBox(i);
+                gGrid.appendChild(box);
+            }
+            updateScoreDisplay();
+        }
+
+        function selectTeam(teamIndex) {
+            if (gameState !== "PICK_QUESTION") return;
+            document.getElementById(`team${activeTeam}-box`).classList.remove('active');
+            activeTeam = teamIndex;
+            document.getElementById(`team${activeTeam}-box`).classList.add('active');
+            document.getElementById('status-bar').innerText = `👉 Team ${activeTeam + 1}: Choose a Question Card to begin!`;
+        }
+
+        function clickQuestion(num) {
+            if (gameState !== "PICK_QUESTION") return;
+            
+            let card = document.getElementById(`q-${num}`);
+            if (card.classList.contains('disabled')) return;
+
+            // Disable question card permanently
+            card.classList.add('disabled');
+            
+            // Move to paths
+            gameState = "CHOOSE_PATH";
+            document.getElementById('status-bar').innerText = `✅ Correct Answer! Team ${activeTeam + 1}, will you KEEP IT or DOUBLE IT?`;
+            document.getElementById('choice-area').style.display = 'flex';
+        }
+
+        function handleKeep() {
+            scores[activeTeam] += 1;
+            updateScoreDisplay();
+            document.getElementById('status-bar').innerText = `🔒 Safe choice! Team ${activeTeam + 1} kept the point. Total: ${scores[activeTeam]} pts.`;
+            endTurnPhase();
+        }
+
+        function handleDoublePrompt() {
+            gameState = "PICK_BOX";
+            document.getElementById('choice-area').style.display = 'none';
+            document.getElementById('status-bar').innerText = `🎲 Risk Mode! Team ${activeTeam + 1}, choose any Mystery Gift Box!`;
+            
+            // Light up Gift Boxes
+            for(let i = 1; i <= 10; i++) {
+                document.getElementById(`box-${i}`).classList.add('active');
+            }
+        }
+
+        function clickGiftBox(boxNum) {
+            if (gameState !== "PICK_BOX") return;
+            
+            let effect = boxEffects[boxNum];
+            let currentScore = scores[activeTeam];
+            let newScore = currentScore;
+
+            // Apply specific box math rules
+            if (effect.type === 'add') {
+                newScore = currentScore + effect.val;
+            } else if (effect.type === 'sub') {
+                newScore = Math.max(0, currentScore - effect.val); // Prevent negative numbers
+            } else if (effect.type === 'mult') {
+                newScore = currentScore * effect.val;
+            } else if (effect.type === 'div') {
